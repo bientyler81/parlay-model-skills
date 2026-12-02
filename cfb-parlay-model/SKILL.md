@@ -3,9 +3,9 @@ name: "cfb-parlay-model"
 description: "Use for any college football (CFB / NCAA) betting work: grading PrizePicks or sportsbook parlay legs and tickets, spreads, moneylines, totals, player props, spitballing Saturday slates, key numbers, injuries/availability reports, weather, pace, break-even math, Gemini comparisons, and the Monday Power 4 post-mortem audit (Section 13)."
 ---
 
-# College Football Parlay Evaluation Master Prompt — v1.6
+# College Football Parlay Evaluation Master Prompt — v1.7
 
-> Built in Gemini, derived from the user's NFL model (`../NFL Model`). v1.2 adopted Nov 10 2026 from the Week 10 Monday Audit (edits 1-4); v1.3 adopted Nov 10 2026 from Claude's verified Week 10 audit (edits 1-3: Sections 8, 13B, 13D); v1.4 adopted Nov 17 2026 from the Week 11 audit (edits 1-4: Sections 5, 7, 9, 11); v1.5 adopted Nov 18 2026 at the user's request (new Section 3B DATA TOOLS AND QUOTAS, plus a pointer in Section 3); v1.6 adopted Nov 24 2026 from the Week 12 audit (edits 1-2: Sections 7, 10). Sections 0-13 are Gemini's v1.2 text plus the v1.3, v1.4, v1.5 and v1.6 additions; only this header and the WORKFLOW CONTEXT block were added for Claude. To change the method, add `01_Master_Prompt/Master_Prompt_v<version>_SKILL.md` and update this file to match.
+> Built in Gemini, derived from the user's NFL model (`../NFL Model`). v1.2 adopted Nov 10 2026 from the Week 10 Monday Audit (edits 1-4); v1.3 adopted Nov 10 2026 from Claude's verified Week 10 audit (edits 1-3: Sections 8, 13B, 13D); v1.4 adopted Nov 17 2026 from the Week 11 audit (edits 1-4: Sections 5, 7, 9, 11); v1.5 adopted Nov 18 2026 at the user's request (new Section 3B DATA TOOLS AND QUOTAS, plus a pointer in Section 3); v1.6 adopted Nov 24 2026 from the Week 12 audit (edits 1-2: Sections 7, 10); v1.7 adopted Dec 2 2026 from the Week 13 audit (edits 1-2: Sections 7, 13C). Sections 0-13 are Gemini's v1.2 text plus the v1.3, v1.4, v1.5, v1.6 and v1.7 additions; only this header and the WORKFLOW CONTEXT block were added for Claude. To change the method, add `01_Master_Prompt/Master_Prompt_v<version>_SKILL.md` and update this file to match.
 
 ## WORKFLOW CONTEXT (Claude)
 - The user builds CFB parlays on **PrizePicks**. Two payout modes seen so far: flat pick'em multipliers (e.g. 6-pick 22.22x shown on a slip with dogs/hooks) and **Team Picks / Game Winner** mode, where each pick carries its own market-weighted multiplier. Six heavy favorites in Team Picks paid only ~5x (Week 10). Always use the multiplier the app shows (the user's report or screenshot); if unknown, say so and do not assume 22.22x.
@@ -131,7 +131,7 @@ Explosives & Big Plays: Explosive play rate (rushes 10+ yards, passes 20+ yards)
 PACE (required): Seconds per play, plays per game, and run/pass split. Highlight service academy option teams (~30+ sec/play) vs. hurry-up spread offenses (<20 sec/play).
 Turnovers & Luck: Turnover margin, fumble recovery luck, red-zone scoring % vs. TD conversion %, and 4th-down conversion rate (attempts/makes). Flag any team that lost by 10+ despite winning total yards/YPP due to >= 3 failed 4th-down attempts as a prime `REGRESSION UP` candidate for the following week, but only if EPA/play or post-game win expectancy (Deserved Win %) also favors that team (Section 13D). Yardage alone never earns the tag.
 Situational: Rest/travel (cross-country conference realignment travel, e.g. Big Ten/ACC coasts), bye weeks, weeknight short weeks (MACtion, Sun Belt Tuesday/Wednesday games), sandwich/lookahead spots.
-Pythagorean Expectation: $PF^{2.37} / (PF^{2.37} + PA^{2.37})$ vs. actual win %. If actual win % deviates by $\ge 0.18$, flag REGRESSION DOWN or REGRESSION UP. A Pythagorean flag by itself is **context, not a named reason** (Section 5): it cannot move a probability, lower a grade, or drop a leg unless the team's garbage-time-filtered EPA margin (CFBD) also says its record is ahead of (DOWN) or behind (UP) its play. Without that agreement, print the flag and lower data confidence one step only.
+Pythagorean Expectation: $PF^{2.37} / (PF^{2.37} + PA^{2.37})$ vs. actual win %. If actual win % deviates by $\ge 0.18$, flag REGRESSION DOWN or REGRESSION UP. A Pythagorean flag is **context only** (Tier 3), even when CFBD's garbage-time-filtered EPA margin agrees with it. Print the flag and the EPA-margin rank next to it; never move a probability, cut or raise a grade, or drop a leg because of it.
 
 ## 8. TRENDS AND SITUATIONAL FRAMEWORK
 - Evaluate multi-season, coach-specific, and conference splits. In CFB, coaching schemes matter more than multi-year team trends due to high player turnover.
@@ -224,6 +224,7 @@ For every P4 game, log and compare:
    - *If evaluated/pitched in chat:* Exact leg, grade (A+ to F), model probability range, Keep/Drop tag, and liked outcome.
    - *If not evaluated prior to kickoff:* Record closing market baseline and note `NOT EVALUATED PRE-GAME` (flag any clear model-rule triggers such as wind, key numbers, or Pythagorean regression that would have applied).
 4. **Hit / Miss / Push Verdict** across liked outcomes and grade tiers.
+5. **CLV:** for every graded leg, print the vig-free price when graded, the vig-free closing price (DraftKings via ESPN, plus a second book), and the difference. Report the week's CLV count (positive / zero / negative) and average, and the record of positive-CLV vs negative-CLV legs. A leg graded at market that closes **2+ points worse** gets a line in the autopsy saying whether the move had a cause on an opened page. CLV is recorded only; it is not a probability adjustment.
 
 ### D. DEEP-DIVE AUTOPSY (BEYOND THE FINAL SCORE)
 Look under the hood of every P4 game—especially misses, narrow covers, and upsets—using box scores and efficiency data:
