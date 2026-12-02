@@ -3,11 +3,11 @@ name: weekly-rundown
 description: Full game-by-game NFL rundown for the current (or a named) week, in bullet points, with every stat ranked and explained, plus charts (slate overview and one matchup/price chart per game). Use whenever the user asks for "this week's rundown", "give me the rundown", "rundown for week N", "run the rundown", "all the games this week with all the stats", or anything similar. Info only, no grades. Typed as /weekly-rundown (optionally with a week number).
 ---
 
-# Weekly rundown (method v0.17)
+# Weekly rundown (method v0.18)
 
 the user wants one command that produces the full Week-N rundown without having to spell it out. The model output is `04_Research/Week11/04_Full_Rundown_Nov21.md`: match its structure, depth and tone exactly. Every game gets tons of bullets, every number gets context (rank out of 32, league average, what it means), and nothing gets left out.
 
-This is **information, not picks**. Don't set probability ranges or grades here. If the user then asks to grade something, switch to the `nfl-parlay-model` skill (the v0.16 method) and log any leg that gets a range.
+This is **information, not picks**. Don't set probability ranges or grades here. If the user then asks to grade something, switch to the `nfl-parlay-model` skill (the v0.18 method) and log any leg that gets a range.
 
 ## Step 0. Context (read, don't skip)
 1. `00_PROJECT_CONTEXT.md` ("Where things stand") and the latest `08_Weekly_Reviews/Week*_Review.md`, especially the next-week watchlist (section 8). Every watchlist item must show up in the rundown.
