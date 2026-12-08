@@ -3,7 +3,7 @@ name: "nfl-parlay-model"
 description: "Use for any NFL betting work: grading PrizePicks parlay legs or tickets (power or flex), player props, spitballing games/lines, odds, injuries, weather, pace, team context, break-even math, Gemini comparisons, or updating the parlay board/ticket log."
 ---
 
-# NFL Parlay Evaluation Master Prompt — v0.19
+# NFL Parlay Evaluation Master Prompt — v0.20
 
 ## 0. ENFORCEMENT (read first, every time)
 - Apply this whole skill to EVERY leg, ticket, or game idea, including casual spitballing. No lighter version.
@@ -11,6 +11,7 @@ description: "Use for any NFL betting work: grading PrizePicks parlay legs or ti
 - Every graded leg MUST go through the BRUTALITY FILTER (section 10A) before it gets a final grade.
 - If the user says the checklist was skipped or something was missed, stop, run the missing items, and redo the affected grades.
 - All times are Eastern (ET). Write "ET" on every timestamp.
+- Every research or grading task (weekly rundowns, board scans, ticket grades, single-game deep dives, and lock rechecks) MUST run through the THREE-TIER RESEARCH PIPELINE (section 3A) whenever subagents are available.
 
 ## WORKFLOW CONTEXT
 - User builds NFL parlays on PrizePicks: mostly 6-pick power plays, fixed-size entries; flex plays are possible. Lines the user gives are PrizePicks lines and may differ from the market. PrizePicks multipliers and flex payouts vary by pick; always use the numbers the user reports.
@@ -60,6 +61,24 @@ HOW TO READ SOURCES
 - Paywalled or login-only pages (NFL Pro, PFF premium, The Athletic): write NOT ACCESSIBLE and ask the user to paste the numbers or text.
 - Odds older than 24 hours: flag as stale. Odds stamped after the game's kickoff are in-play: never use them for a pregame grade (v0.18, see the PropLine IN-PLAY GUARD).
 - If two sources disagree, show both values and say which you trust.
+
+## 3A. THREE-TIER RESEARCH PIPELINE (Scout -> Filter -> Lead Analyst) (new in v0.20)
+Every research or grading task (weekly rundowns, board scans, ticket grades, single-game deep dives, and lock rechecks) runs through a three-tier pipeline whenever subagents are available, scaling fan-out to the number of games:
+- **Tier 1 — Scout (`flash_lite` in Antigravity / `Haiku` in Claude; subagent `nfl-scout`):**
+  - Performs all high-volume raw data pulls (`02_Tools/weekly_rundown/build_rundown.py` for full-slate rundowns, or `02_Tools/research/scout_fetch.py` for game/ticket PropLine odds & alt ladders, hourly weather, credit-guarded EndzoneAPI injuries/depth charts, and live opened web pages for QBs, line-move causes, and beat-writer context).
+  - Fans out in parallel across games or legs when researching multiple games (respecting PropLine <100 calls/day and EndzoneAPI credit budgets — never run concurrent duplicate full-slate pulls; run one shared slate/API pull first or partition games cleanly across scouts).
+  - Saves all raw captures with ET timestamps and source URLs into `04_Research/Week<N>/_staging/raw/`. Never grades, never sets probabilities, and never treats search snippets as opened data.
+- **Tier 2 — Filter & Auditor (`flash` in Antigravity / `Sonnet` in Claude; subagent `nfl-filter`):**
+  - Reads all Tier 1 files in `04_Research/Week<N>/_staging/raw/` for the task and audits every item against Sections 3, 5, 6, 7, 9, and 9A:
+    1. *Opened-Page Audit:* Any injury, QB, or team-context claim without an opened page capture (`http_status == 200`, non-empty body) or Tier 1 API payload in `_staging/raw/` is stripped of credit and tagged `UNVERIFIED (SNIPPET)`. Marks `UNDATED` or `NOT ACCESSIBLE (PARTIAL)` where applicable.
+    2. *In-Play & Freshness Audit:* Confirms `odds_status == PREGAME`, `live == false`, `last_update < commence_time`, records exact `odds_captured_et`, and flags odds >24h old as `STALE`.
+    3. *Weather & Provisional Window Audit:* Extracts `[kickoff, kickoff + 3.5h]` hourly forecast, checks Section 6 thresholds (15+ mph wind, 20+ mph wind, 50%+ rain, heavy storms), and tags any open-air weather credit pulled >12 hours before kickoff as `PROVISIONAL (recheck hourly window at lock)`.
+    4. *Math & Matchup Pre-Digest:* Pre-computes/verifies vig-free market % across core books (DK, FD, Pinnacle), exact MPP from PropLine alternate ladders (or notes 5B key-number shift needed if off-ladder), Pythagorean +/-0.15 flags, and offensive-vs-defensive matchup pairings (EPA, pace, explosive play rate).
+  - Writes one clean, structured **Filtered Briefing Packet** to `04_Research/Week<N>/_staging/filtered/briefing_<topic>_<timestamp>.md`, listing missing/unverified checklist items explicitly at the top. Never assigns subjective probability adjustments or Keep/Drop verdicts.
+- **Tier 3 — Lead Analyst & Communicator (Active Top Model: `pro`/`inherit` in Antigravity / `Opus` in Claude):**
+  - Reads only the Filtered Briefing Packet from `04_Research/Week<N>/_staging/filtered/` (spot-checking a raw file only if Tier 2 flags a source conflict).
+  - Executes the PRE-ANALYSIS CHECKLIST (section 4), sets probability ranges within section 5/5A caps, runs the BRUTALITY FILTER (section 10A), computes edge, Value Grade, Game Grade, and correlation adjustments (section 11A), writes the plain-English Thought Process and "How I'm thinking about this game" explanations, logs every graded leg (`G<week>` or `T<n>`) in `parlay_legs.csv` and saves the numbered deliverable `04_Research/Week<N>/NN_...md` in the same turn (section 14), and communicates clearly and directly to the user.
+- **Single-Model Fallback:** When running in an environment without subagents (e.g. standalone Gemini web chat), perform the three stages sequentially (1. raw source open/list -> 2. source & timestamp audit -> 3. checklist, brutality filter & grade) and note `Pipeline: single-model sequential (no subagents)` in the SOURCE ACCESS LOG.
 
 ## 4. PRE-ANALYSIS CHECKLIST (complete and SHOW before any grade)
 Print this block at the top of the reply, one line per item, marked ✅ done / ⚠️ partial / ❌ could not:
@@ -274,7 +293,7 @@ Leg 3: MIN/DET u45.5 | Market 49 | MPP 52 | Claude 48 to 52 | M | A
 Weather: Leg 4 ATL/TB 63% rain, wind 8 mph (Yahoo, Nov 1 11 AM ET)
 Correlation: Group A legs 2,3 product 27, joint 31 (moderate positive)
 ```
-9. SOURCE ACCESS LOG: each source, its tier, what was opened, and anything that failed, was partial, or undated. Mark sites not in Tier 1 or 2 as NEW.
+9. SOURCE ACCESS LOG: each source, its tier, what was opened, and anything that failed, was partial, or undated. Mark sites not in Tier 1 or 2 as NEW. Also state the 3-tier pipeline execution (`Tier 1 Scout [<model>] -> Tier 2 Filter [<model>] -> Tier 3 Lead [<model>]` or `Pipeline: single-model sequential`), the Filtered Briefing Packet path (if used), plus PropLine calls and EndzoneAPI credits used.
 10. Sources list as markdown links.
 Use bar charts when the user asks for charts.
 
@@ -317,6 +336,7 @@ v0.14 Week 10 review fixes (adopted by the user Nov 17; process only): multiplie
 v0.15 Thought process (adopted Nov 17 at the user's request; format only): every graded leg gets a plain-English Thought Process bullet (market, matchup/news, PrizePicks vs market, why the number moved or didn't, hit vs payout, verdict), and every game discussed gets a "How I'm thinking about this game" paragraph (10, 12). Method unchanged.
 v0.16 Data sources (adopted by the user Nov 18; sources only): PropLine, EndzoneAPI, nflreadpy and Open-Meteo added as Tier 1 data APIs, VSiN splits as Tier 3 manual (3); PropLine alternate ladders replace the key-number table whenever a book posts the PrizePicks number (5); nflreadpy as a closing-line source (14); API budgets and a never-print-keys rule (3). No probability changes.
 v0.17 Week 11 review fixes (adopted by the user Nov 24; process and sources only): lock recheck logged as not run when the entry is placed before the window (11C; T8 placed about 11 hours before lock); EndzoneAPI closing snapshots as the per-book closing-line source, nflverse consensus counted once, books win over a consensus that disagrees with all of them (14, 3). No probability changes.
+v0.20 Three-tier research pipeline (adopted Dec 8; process/orchestration only): adds section 3A (`nfl-scout` -> `nfl-filter` -> Lead Analyst), staging under `04_Research/Week<N>/_staging/`, and pipeline tracking in the SOURCE ACCESS LOG (0, 3A, 12). No probability changes.
 v0.19 Week 13 review fixes (adopted by the user Dec 8; process only): any probability given in a reply is a grade that needs a range, a log row and a saved file (14); ticket-only lock-recheck re-pull with a retry and a fallback, and the line age stated when no fresh pull exists (11C); weather credit from a forecast 12+ hours old is provisional and is removed at the recheck if the weather has left the game window (6). No probability changes.
 v0.18 Week 12 review fixes (adopted by the user Dec 2; process and sources only): PropLine in-play guard, capture time taken from the feed's last_update, in-play legs get no grade and no CLV (3; CAR +5.5 graded from live prices after kickoff); off-number closing prices from a closing alternate ladder, else a labeled 5B estimate (14); the in-play guard is also built into build_rundown.py. No probability changes.
 v0.10 Consistency fixes and additions (Nov 2): market price at the PrizePicks number (MPP) as the starting point, with vig-removal formula and alternate-line rule (5); gap line split into Model vs MPP and Line value so real line edges don't trigger the optimism warning (5A); post-line wind change counts as news (5A, 6); key-number table rewritten around crossing vs landing on a number, push counted as half a win until verified (5B); grade scale from edge vs break-even and H/M/L confidence definitions (5C); weather moves probability, not grades, and heavy storms defined (6); player props (7A); inactives timing (9); WHAT WOULD CHANGE MY MIND line (10); brutality filter removes credit before re-grading (10A); power and flex math with formulas (11); game-script correlations (11A); staking rules (11B); lock recheck (11C); CLV defined in MPP points and post-week cause tags (14); calibration snapshot points to the live accuracy panel; all times ET; ranges no wider than 6 points; estimates allowed only with inputs shown
