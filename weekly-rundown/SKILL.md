@@ -1,13 +1,13 @@
 ---
 name: weekly-rundown
-description: Full game-by-game NFL rundown for the current (or a named) week, in bullet points, with every stat ranked and explained, plus charts (slate overview and one matchup/price chart per game). Use whenever the user asks for "this week's rundown", "give me the rundown", "rundown for week N", "run the rundown", "all the games this week with all the stats", or anything similar. Info only, no grades. Typed as /weekly-rundown (optionally with a week number).
+description: Full game-by-game NFL rundown for the current (or a named) week, in bullet points, with every stat ranked and explained, plus charts (slate overview and one matchup/price chart per game). Use whenever the user asks for "this week's rundown", "give me the rundown", "rundown for week N", "run the rundown", "all the games this week with all the stats", or anything similar. Info plus one best bet per game (ML, spread or total), logged as a graded-not-played leg. No ticket building. Typed as /weekly-rundown (optionally with a week number).
 ---
 
 # Weekly rundown (method v0.21)
 
 the user wants one command that produces the full Week-N rundown without having to spell it out. The model output is `04_Research/Week11/04_Full_Rundown_Nov21.md`: match its structure, depth and tone exactly. Every game gets tons of bullets, every number gets context (rank out of 32, league average, what it means), and nothing gets left out.
 
-This is **information, not picks**. Don't set probability ranges or grades here. If the user then asks to grade something, switch to the `nfl-parlay-model` skill (the v0.20 method) and log any leg that gets a range.
+This is **information plus one best bet per game** (v0.21 method). Everything else is information: no tickets, no multipliers, no value grades. The best bet is the one place a probability appears, so it follows the `nfl-parlay-model` rule that any probability is a grade: a range, a `G<week>` row in `parlay_legs.csv` and the saved rundown file, all in the same turn (Step 4, item 11 and Step 5). If the user then asks to grade a ticket or leg, switch to the `nfl-parlay-model` skill.
 
 **3-Tier Pipeline (v0.20, Section 3A):** Run Step 1 (`build_rundown.py`, `make_charts.py`, and one `get_injuries` pull) once so PropLine/EndzoneAPI calls are never duplicated; fan out Step 2 & Step 3 page pulls across parallel `nfl-scout` subagents (`haiku` / `flash_lite`) saving into `04_Research/Week<N>/_staging/raw/`; run `nfl-filter` (`sonnet` / `flash`) to audit and compile `04_Research/Week<N>/_staging/filtered/briefing_wk<N>_rundown_<ts>.md`; then write Step 4 (`NN_Full_Rundown_<Mon><DD>.md`) as Lead Analyst (`Opus` / `pro`).
 
@@ -89,16 +89,29 @@ For each game: `## N. Away Team (W-L) @ Home Team (W-L)`, then a bold line with 
 8. **Pace and explosive plays:** plays per game and neutral seconds per play with ranks; explosive rate for each offense against the other team's defense.
 9. **Turnovers, sacks, red zone:** each with ranks and what the matchup means.
 10. **What it all means:** 4-6 bullets. What the market expects and why, the case for each side, what's already priced in, what to watch at the lock recheck, and which PrizePicks hook would matter.
+11. **Best bet:** exactly one per game, always the last thing in the game's section. It is one side of one market: a moneyline, a spread side or a total side (over or under), with the exact number. Format, one bold-labeled bullet each:
+    - **Pick:** e.g. `NYG +7.5 (spread)`, `DET ML`, `WAS/TEN under 42.5`.
+    - **Market and price:** consensus number from the core three books (DK, FD, Pinnacle) and the vig-free % at that number (this is MPP when the PrizePicks number is unknown). Name the books.
+    - **My range:** `X% to Y%`, no wider than 6 points. It starts at MPP and may move only for named reasons: +/-2 on coin-flip legs (MPP 45-60%), +/-4 only with confirmed post-line news read on an opened page (a snippet or relayed report gets no credit; a weather credit from a forecast 12+ hours old is provisional and says so). The range must contain MPP unless that news exception applies. Show `Model vs MPP: +X / -X pts`.
+    - **Game Grade and confidence:** the probability-only letter (A+ 80%+, A 70-79, B 60-69, C 50-59, D 40-49, F under 40) and H/M/L data quality. Say plainly when it is a coin flip.
+    - **Why this one:** two bullets, specific numbers from this game's section above.
+    - **What kills it:** one line (QB status, wind, the hook, a late scratch).
+    - **Brutality check:** the strongest argument against it in one or two sentences, and whether the case survives, is weakened or is dismantled. If it is dismantled, say so and still name the pick, labeled `weak best bet`.
+    - **Value note:** `PrizePicks number not known; value grade needs the app multiplier.` Never invent a multiplier or a PrizePicks line (the leg is `PP line ASSUMED = book line`).
+    How to choose among ML, spread and total: pick the market where the named reasons beat the market price by the most and the case against is weakest. Do not default to the most likely winner: a heavy favorite's moneyline is the highest probability but usually the worst price, so it only wins here if nothing else in the game has a better case. If nothing beats the market by 1 point, write `No real edge: best bet sits on the market price` and still name the closest-to-fair, lowest-risk side. Don't add a pick the data doesn't support just to fill the slot.
 
 Writing rules:
 - Plain English. Every number gets context, like "11.2% (4th)" or "vs the 9.3% league average".
 - Times in ET. Label sources and dates.
 - No snippets as data. Keep each game self-contained.
+- Best bets use the game's own data only: a QB or injury fact that was not read on an opened page gets zero credit, and a pull stamped after kickoff is never used (in-play guard). If a game has already started, say so and write `Best bet: none, game already started`.
+- After the last game, add a short **"Best bets at a glance"** table (game, pick, market %, my range, Game Grade, confidence) so the whole slate can be read in one place.
 - End with **"Not covered yet"**: missing beat-writer context, unconfirmed causes, reports still to come, and PrizePicks numbers not yet known.
 
 ## Step 5. Deliver and keep the folder current
-1. Send the file with SendUserFile (display: render), plus the slate chart PNGs, so they show on the user's phone too. In chat, give a short summary: the biggest line moves, QB and injury news, weather flags, luck flags, and the most valuable hooks.
+1. Send the file with SendUserFile (display: render), plus the slate chart PNGs, so they show on the user's phone too. In chat, give a short summary: the biggest line moves, QB and injury news, weather flags, luck flags, the most valuable hooks, and the best-bets table.
 2. Add the new data files to `04_Research/Data/README_data.md` if their layout is new. Normally it isn't, so add one line per file.
-3. Update `00_PROJECT_CONTEXT.md` ("Where things stand") with one short block: the file, the key changes, and API use.
-4. Report usage: PropLine calls (the script prints the daily counter) and EndzoneAPI credits.
-5. Offer the next step: grading the PrizePicks board once the user sends screenshots.
+3. **Log the best bets (required, same turn):** append one row per best bet to `03_Ticket_Log/parlay_legs.csv` with ticket ID `G<week>`, Played? = N, Claude low/high from the range, confidence, weather checked, market type, MPP when graded, PrizePicks line `<book line> (assumed)`, and the pull time (ET) in the notes. Back up the CSV first and keep its column order. Skip any game that had already started. These rows are graded in the Tuesday review like any other graded-not-played leg and never count in ticket totals. Mention the count logged in the chat summary.
+4. Update `00_PROJECT_CONTEXT.md` ("Where things stand") with one short block: the file, the key changes, and API use.
+5. Report usage: PropLine calls (the script prints the daily counter) and EndzoneAPI credits.
+6. Offer the next step: grading the PrizePicks board once the user sends screenshots.
