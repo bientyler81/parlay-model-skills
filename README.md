@@ -4,7 +4,7 @@ Claude Code skills for two sports-betting evaluation models, plus every past ver
 
 | Skill | Sport | Current version | Folder |
 |---|---|---|---|
-| `cfb-parlay-model` | College football (NCAA) | v1.3 | [`cfb-parlay-model/`](cfb-parlay-model/) |
+| `cfb-parlay-model` | College football (NCAA) | v1.8 | [`cfb-parlay-model/`](cfb-parlay-model/) |
 | `nfl-parlay-model` | NFL | v0.13 | [`nfl-parlay-model/`](nfl-parlay-model/) |
 
 Each skill folder holds:
