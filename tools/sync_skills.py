@@ -20,8 +20,9 @@ Usage:
   python tools/sync_skills.py            sync, commit, push, print a verification report
   python tools/sync_skills.py --dry-run  show what would change, touch nothing
   python tools/sync_skills.py --hook     Claude Code hook mode: reads hook JSON on stdin, only acts when a
-                                         skill or master-prompt file was touched (or on Stop/SessionStart),
-                                         prints hook JSON so the user and Claude see what was pushed.
+                                         skill or master-prompt file was touched (or on Stop/SessionStart).
+                                         Check only: it never writes, commits or pushes. It lists what is
+                                         out of date so the user can be asked first.
 """
 import hashlib
 import json
@@ -265,6 +266,19 @@ def report(changed, warnings, summary, push_lines):
     return "\n".join(out)
 
 
+def pending_notice(changed, warnings):
+    """Hook message: what differs from GitHub, or "" when nothing needs attention."""
+    out = []
+    if changed:
+        out.append(f"Skills not yet on GitHub: {len(changed)} file(s) differ. Nothing was pushed.")
+        out += [f"  {kind}: {rel}" for kind, rel in changed[:40]]
+        if len(changed) > 40:
+            out.append(f"  ... and {len(changed) - 40} more")
+        out.append(f'Ask the user whether to update. Only if they say yes, run: python "{Path(__file__).resolve()}"')
+    out += [f"WARNING: {w}" for w in warnings]
+    return "\n".join(out)
+
+
 def hook_should_run(payload):
     event = payload.get("hook_event_name", "")
     if event in ("Stop", "SessionStart", "SessionEnd"):
@@ -275,8 +289,8 @@ def hook_should_run(payload):
 
 
 def main():
-    dry_run = "--dry-run" in sys.argv
     hook = "--hook" in sys.argv
+    dry_run = hook or "--dry-run" in sys.argv  # hooks only check; pushing needs the user's OK
     event = ""
     if hook:
         try:
@@ -297,10 +311,10 @@ def main():
                           ". Add a rule to tools/redactions.local.json, then sync again."]
         else:
             push_lines = [] if dry_run else commit_and_push(changed)[0]
-        text = report(changed, warnings, summary, push_lines)
+        text = pending_notice(changed, warnings) if hook else report(changed, warnings, summary, push_lines)
     except Exception as exc:  # never break the session over a sync problem
         text = f"Skill sync error: {exc}"
-    if dry_run and not text:
+    if dry_run and not hook and not text:
         text = "Dry run: repo already matches all skill sources."
     if not hook:
         print(text or "Skills already in sync with GitHub.")
@@ -309,7 +323,7 @@ def main():
         out = {"systemMessage": text}
         if event in ("PostToolUse", "SessionStart"):
             out["hookSpecificOutput"] = {"hookEventName": event,
-                                         "additionalContext": "GitHub skill sync ran:\n" + text}
+                                         "additionalContext": "GitHub skill check ran:\n" + text}
         print(json.dumps(out))
     return 0
 

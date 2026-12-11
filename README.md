@@ -18,14 +18,16 @@ Copy a skill folder's `SKILL.md` into `~/.claude/skills/<skill-name>/SKILL.md` (
 
 ## How this repo stays current
 
-`tools/sync_skills.py` runs from Claude Code hooks. Whenever a skill file or a `01_Master_Prompt/` file is written or edited, and at the end of each Claude turn, it:
+`tools/sync_skills.py` runs from Claude Code hooks. Whenever a skill file or a `01_Master_Prompt/` file is written or edited, and at the end of each Claude turn, it checks for differences and lists them. The hooks never commit or push: Claude asks first.
+
+After approval, running the script without flags:
 
 1. Finds every skill in `~/.claude/skills/` and in each project's `.claude/skills/`, plus each project's `01_Master_Prompt/` history. New skills are picked up automatically.
 2. Mirrors them into this repo (added, updated and removed files). Personal details are replaced with placeholders such as `the user` and `<private claude.ai artifact link>`, and chat transcripts are left out.
 3. Checks the repo for any personal details that slipped through and blocks the push if it finds one.
 4. Commits and pushes, then prints a report listing each changed file, the commit, and the SHA-256 of each current `SKILL.md`.
 
-Run it by hand any time:
+Run it by hand any time. The first command only shows what would change; the second pushes it:
 
 ```bash
 python tools/sync_skills.py --dry-run
