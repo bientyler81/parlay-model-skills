@@ -221,7 +221,7 @@ def commit_and_push(changed):
     if staged:
         names = sorted({c[1].split("/")[0] for c in changed}) or ["repo"]
         msg = f"Sync skills: {', '.join(names)}\n\n" + "\n".join(f"{k}: {p}" for k, p in changed) + \
-              "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+              "\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n"
         r = subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-F", "-"], input=msg, text=True,
                            capture_output=True)
         if r.returncode != 0:

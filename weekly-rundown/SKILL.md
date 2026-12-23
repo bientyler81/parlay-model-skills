@@ -1,15 +1,21 @@
 ---
 name: weekly-rundown
-description: Full game-by-game NFL rundown for the current (or a named) week, in bullet points, with every stat ranked and explained, plus charts (slate overview and one matchup/price chart per game). Use whenever the user asks for "this week's rundown", "give me the rundown", "rundown for week N", "run the rundown", "all the games this week with all the stats", or anything similar. Info plus one best bet per game (ML, spread or total), logged as a graded-not-played leg. No ticket building. Typed as /weekly-rundown (optionally with a week number).
+description: Full game-by-game NFL rundown for the current (or a named) week, in bullet points, with every stat ranked and explained, plus charts (slate overview and one matchup/price chart per game). Use whenever the user asks for "this week's rundown", "give me the rundown", "rundown for week N", "run the rundown", "all the games this week with all the stats", or anything similar. Info plus one best bet per game (ML, spread or total), logged as a graded-not-played leg. Also splits it into a betting side, a scouting report, a merged view and a one-page quick view with a voice note. No ticket building. Typed as /weekly-rundown (optionally with a week number).
 ---
 
-# Weekly rundown (method v0.21)
+# Weekly rundown (method v0.27)
 
 the user wants one command that produces the full Week-N rundown without having to spell it out. The model output is `04_Research/Week11/04_Full_Rundown_Nov21.md`: match its structure, depth and tone exactly. Every game gets tons of bullets, every number gets context (rank out of 32, league average, what it means), and nothing gets left out.
 
-This is **information plus one best bet per game** (v0.21 method). Everything else is information: no tickets, no multipliers, no value grades. The best bet is the one place a probability appears, so it follows the `nfl-parlay-model` rule that any probability is a grade: a range, a `G<week>` row in `parlay_legs.csv` and the saved rundown file, all in the same turn (Step 4, item 11 and Step 5). If the user then asks to grade a ticket or leg, switch to the `nfl-parlay-model` skill.
+This is **information plus one best bet per game**. Everything else is information: no tickets, no multipliers, no value or price grades. The best bet is the one place a probability appears, so it follows the `nfl-parlay-model` rule that any probability is a grade: a range, a `G<week>` row in `parlay_legs.csv` and the saved rundown file, all in the same turn (Step 4, item 11 and Step 5). If the user then asks to grade a ticket or leg, switch to the `nfl-parlay-model` skill.
 
-**3-Tier Pipeline (v0.20, Section 3A):** Run Step 1 (`build_rundown.py`, `make_charts.py`, and one `get_injuries` pull) once so PropLine/EndzoneAPI calls are never duplicated; fan out Step 2 & Step 3 page pulls across parallel `nfl-scout` subagents (`haiku` / `flash_lite`) saving into `04_Research/Week<N>/_staging/raw/`; run `nfl-filter` (`sonnet` / `flash`) to audit and compile `04_Research/Week<N>/_staging/filtered/briefing_wk<N>_rundown_<ts>.md`; then write Step 4 (`NN_Full_Rundown_<Mon><DD>.md`) as Lead Analyst (`Opus` / `pro`).
+**Research pipeline (master prompt section 3A).** A full slate is large enough to use it:
+1. Run the shared pulls yourself, once: Step 1, Step 1b and the Step 2 `get_injuries` call. Scouts never repeat them.
+2. Start the `nfl-scout` agents (Haiku; `flash_lite` in Antigravity) together, about one per five games, for the Step 3 pages. They save to `04_Research/Week<N>/_staging/raw/`. Give each one today's date (ET), the week, its games and kickoffs, what is already on disk, and what is missing: unclear QBs, line moves to explain, team context.
+3. When they finish, run one `nfl-filter` (Sonnet; `flash` in Antigravity). It writes `04_Research/Week<N>/_staging/filtered/briefing_wk<N>_rundown_<ts>.md`.
+4. Write Step 4 yourself from that packet and the facts JSON. Open a raw file only where the packet flags a conflict.
+
+If the week has only one or two games left, skip the agents and do the research directly.
 
 ## Step 0. Context (read, don't skip)
 1. `00_PROJECT_CONTEXT.md` ("Where things stand") and the latest `08_Weekly_Reviews/Week*_Review.md`, especially the next-week watchlist (section 8). Every watchlist item must show up in the rundown.
@@ -63,7 +69,7 @@ Look at a couple of the PNGs (Read the image) before using them: check for overl
 - If a QB or key player's status is unclear, `get_depth_chart` (2 credits) for that team only.
 
 ## Step 3. QBs and the news that matters (opened pages only)
-- Confirm both starting QBs for every game. A QB who isn't on the report and started last week counts as confirmed. Anything else (QB questionable, a QB change, a rookie start) needs an opened team or beat page. Use the `web-fetch` agent or WebFetch, never a search snippet.
+- Confirm both starting QBs for every game. A QB who isn't on the report and started last week counts as confirmed. Anything else (QB questionable, a QB change, a rookie start) needs an opened team or beat page. Open pages with `02_Tools\research\scout_fetch.py page`, or with WebFetch or the `web-fetch` agent when the session has one, never a search snippet.
 - Explain any line move of 1.5+ points since the last pull, or any move across 3 or 7. If the cause can't be found on an opened page, write "cause not confirmed".
 - Team context from beat writers where time allows. Note which teams have none.
 
@@ -97,7 +103,7 @@ For each game: `## N. Away Team (W-L) @ Home Team (W-L)`, then a bold line with 
     - **Why this one:** two bullets, specific numbers from this game's section above.
     - **What kills it:** one line (QB status, wind, the hook, a late scratch).
     - **Brutality check:** the strongest argument against it in one or two sentences, and whether the case survives, is weakened or is dismantled. If it is dismantled, say so and still name the pick, labeled `weak best bet`.
-    - **Value note:** `PrizePicks number not known; value grade needs the app multiplier.` Never invent a multiplier or a PrizePicks line (the leg is `PP line ASSUMED = book line`).
+    - **Value note:** `PrizePicks number not known; the Price Grade needs the app multiplier.` Never invent a multiplier or a PrizePicks line (the leg is `PP line ASSUMED = book line`).
     How to choose among ML, spread and total: pick the market where the named reasons beat the market price by the most and the case against is weakest. Do not default to the most likely winner: a heavy favorite's moneyline is the highest probability but usually the worst price, so it only wins here if nothing else in the game has a better case. If nothing beats the market by 1 point, write `No real edge: best bet sits on the market price` and still name the closest-to-fair, lowest-risk side. Don't add a pick the data doesn't support just to fill the slot.
 
 Writing rules:
@@ -108,8 +114,34 @@ Writing rules:
 - After the last game, add a short **"Best bets at a glance"** table (game, pick, market %, my range, Game Grade, confidence) so the whole slate can be read in one place.
 - End with **"Not covered yet"**: missing beat-writer context, unconfirmed causes, reports still to come, and PrizePicks numbers not yet known.
 
+## Step 4b. Split it: betting, scouting, merged, quick view, voice note
+the user asked for this on Dec 22, 2026. Decisions come from the betting side; the scouting side explains how each team tries to win. The full rundown stays as the source file. `NN` is its number, so the new files take NN+1 to NN+4. Run from the project folder with `.venv\Scripts\python.exe -I -X utf8`:
+1. **Stats:** `02_Tools\weekly_rundown\scouting_stats.py --season <YYYY> --week <N>` (free nflverse data, no API credits). Writes `scouting_stats.json` in the week folder.
+2. **Brief:** `02_Tools\weekly_rundown\scouting_brief.py --rundown <full rundown> --out 04_Research\Week<N>\_staging\filtered\scouting_brief.txt`.
+3. **Notes:** have ONE `sonnet` subagent read only that brief and write `04_Research/Week<N>/scouting_notes_<mondd>.json`, keyed `AWAY_HOME`. Don't write the notes yourself; this keeps token use down. Fields for each game:
+   - `away_plan`, `home_plan`: 2 sentences each, pairing the offense's strengths with that defense's weak spots.
+   - `swing`: 1 sentence, the matchup that decides it.
+   - `merge`: 2 sentences, whether the football story supports the logged best bet.
+   - `lean`: exactly `supports`, `cuts against` or `mixed`.
+   - `short`: the main reason in about 10 words, for the quick view.
+   - Tell the agent how ranks work: 1 = highest value, except `pass_epa_def`, `run_epa_def`, `deep_epa_def`, `short_epa_def`, `third_def` and `sack_off`, where 1 = lowest (best). Style stats (early_pass, motion, pa, nohuddle, blitz, deep_rate) mean "does it a lot", not "good".
+   - Rules for the agent: plain English; only facts in the brief; ranks as "(28th)"; flag quarterback changes; never treat an out or non-practicing player as a sure part of the plan; no probabilities or percentages; no claims of an edge; no "struggles against man, zone or the blitz".
+4. **Check:** `02_Tools\weekly_rundown\scouting_brief.py --rundown <full rundown> --facts <rundown_facts json> --check <notes json>`. Fix anything it lists, then read the notes: it can't tell whether a rank sits on the right stat.
+5. **Build:** `02_Tools\weekly_rundown\split_rundown.py --rundown <full rundown> --notes <notes json> --tag <MonDD> --start <NN+1>`. Writes `Betting_Side`, `Scouting_Report`, `Merged_View` and `Quick_View`.
+6. **Voice note:** write a spoken script of about 90 seconds to `<NN+4>_Quick_View_<MonDD>_voice.txt`. Say up front that picks near 50% are close to coin flips and that the football story doesn't change the odds. Then the bets the story supports, the ones it goes against, the mixed ones as a list, and what to watch. Write numbers the way they are said ("3 and a half", "Forty Niners"). Then run this in the PowerShell tool with full paths (script files are blocked on this computer, so keep it inline and don't change that setting):
+   ```powershell
+   Add-Type -AssemblyName System.Speech
+   $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+   $s.Rate = 1
+   $s.SetOutputToWaveFile('<full path>.wav')
+   $s.Speak([IO.File]::ReadAllText('<full path>_voice.txt'))
+   $s.Dispose()
+   ```
+
+**The football story never moves a range.** Scheme data (motion, play action, blitz, pressure) was tested on 991 games and did not beat the closing line (`04_Research/Studies/NextGen_Trends/00_Verdict.md`). The supports / cuts against / mixed labels are untested judgment calls: say so, and never present "supports" as a better bet.
+
 ## Step 5. Deliver and keep the folder current
-1. Send the file with SendUserFile (display: render), plus the slate chart PNGs, so they show on the user's phone too. In chat, give a short summary: the biggest line moves, QB and injury news, weather flags, luck flags, the most valuable hooks, and the best-bets table.
+1. Send the voice note, quick view, merged view, scouting report and betting side with SendUserFile (display: render), plus the slate chart PNGs, so they show on the user's phone too. The full rundown stays in the folder; link it. In chat, give a short summary: the biggest line moves, QB and injury news, weather flags, luck flags, the most valuable hooks, and the best-bets table.
 2. Add the new data files to `04_Research/Data/README_data.md` if their layout is new. Normally it isn't, so add one line per file.
 3. **Log the best bets (required, same turn):** append one row per best bet to `03_Ticket_Log/parlay_legs.csv` with ticket ID `G<week>`, Played? = N, Claude low/high from the range, confidence, weather checked, market type, MPP when graded, PrizePicks line `<book line> (assumed)`, and the pull time (ET) in the notes. Back up the CSV first and keep its column order. Skip any game that had already started. These rows are graded in the Tuesday review like any other graded-not-played leg and never count in ticket totals. Mention the count logged in the chat summary.
 4. Update `00_PROJECT_CONTEXT.md` ("Where things stand") with one short block: the file, the key changes, and API use.
