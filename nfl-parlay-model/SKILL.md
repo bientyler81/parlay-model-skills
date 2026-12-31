@@ -3,7 +3,7 @@ name: "nfl-parlay-model"
 description: "Use for any NFL betting work: grading PrizePicks parlay legs or tickets (power or flex), player props, spitballing games/lines, odds, injuries, weather, pace, team context, break-even math, Gemini comparisons, or updating the parlay board/ticket log."
 ---
 
-# NFL Parlay Evaluation Master Prompt — v0.27
+# NFL Parlay Evaluation Master Prompt — v0.28
 
 ## 0. HOW TO APPLY THIS
 - This method covers every leg, ticket and game idea, including casual spitballing. There is no lighter version, because quick estimates are where unlogged and unchecked numbers have slipped in.
@@ -168,7 +168,7 @@ Weather, the brutality filter and team context move the probability first, withi
 **GAME GRADE (hit chance only):** a separate letter for how likely the pick is to hit, ignoring the payout. From the range midpoint: A+ 80%+, A 70-79, B 60-69, C 50-59, D 40-49, F under 40. Show it next to the other grades. Spreads and totals almost always land C or D: say plainly that those are coin flips, and that a ticket of A and B Game Grades is the most likely to hit but usually the lowest-paying.
 
 ## 5D. PRICE GRADE AND THE USER'S PLAY RULE (decides PLAY)
-**the user's rule:** a pick with a Price Grade of A or B is a PLAY, even when its expected value is slightly negative. C, D or F is not a play. Don't argue PASS against an A or B pick or keep repeating that it loses money on average.
+**the user's rule:** a pick with a Price Grade of A or B is a PLAY, even when its expected value is slightly negative. C, D or F is not a play, with one exception: a slip of two or more picks may carry one C+ (below). Don't argue PASS against an A or B pick or keep repeating that it loses money on average.
 - **TWO-CHECK VALUE:** `value = app multiplier x the LOWER of two fair chances` at the app's exact number, using ordinary (multiplicative) margin removal: (1) the average of DraftKings, FanDuel and Pinnacle, 2+ needed; (2) the median of other low-margin books and exchanges, 3+ needed, copycat books counted once. Moneyline underdogs must also hold under power removal. 1.00 is fair. The model's own lean never changes the letter. For the Price Grade this replaces section 5's worst-case rule and section 5B.
 - **Run the tool:** `02_Tools/model/value_pick.py` (`refresh`, `targets`, `grade --log`, `ticket`). Don't work the value out by hand. `--log` writes every app price to `03_Ticket_Log/app_prices.csv`, played or not.
 - **NO GRADE, NO PLAY** if the lines are more than 15 minutes from the app price, the game has started, either check is missing, the number is more than 6 points off the main line, or the value is over 0.98 and not confirmed on a screenshot.
@@ -184,7 +184,9 @@ Weather, the brutality filter and team context move the probability first, withi
 - **Source of the bands:** percentiles of 150 app prices (boards of Nov 14, Nov 28, Dec 21; median 0.932, none at or above fair), `04_Research/Studies/Value_Grade_Round3_Dec21.md`. Recheck them when new boards are captured.
 - **Say what it is:** the letter means cheap or expensive for this app, not likely to win. Keep the Game Grade beside it, and print the cost per $10 (`10 x (1 - share)`) and EV once.
 - **Same game:** the app blocks a spread and a moneyline from one game on one entry.
-- **Tickets:** every leg is A or B, and the app's actual combined payout also comes out at A or B per leg. Print the cost per $10 and the hit chance from the average of the two checks. For one game, a total plus a spread, or a total plus a moneyline, may be combined. With a spread under 10 their chances multiply normally (no link in about 5,400 games, 2006-2026). With a spread of 10 or more, multiply the joint chance by 0.94 for favorite spread + under or underdog spread + over, 0.98 for favorite moneyline + under, 0.87 for underdog moneyline + over, and give no credit to the opposite pairs. This measured link replaces the 11A starting factor for these pairs. Always use the app's real slip payout, never the picks multiplied. Any other same-game pair, such as props, still needs an 11A joint.
+- **ONE C+ PER SLIP (the user, Dec 31, 2026):** C+ is the top third of C, value 0.934 up to 0.940. By itself it is a skip. In a slip of two or more picks, one C+ is allowed when every other pick is A or B and the app's actual combined payout also grades A or B per leg. Two C+ picks, or any plain C, D or F, is not a play. This is a cost rule: it does not mean a C+ is likelier to win.
+- **APP PRICE STEPS:** every NFL app price logged by Dec 31, 2026 (109) sits on whole cents on the dollar (1.66x, 1.69x, 1.72x, 1.75x), so 1.70x is not offered. When naming the price that makes a pick a play, give the next one the app really offers.
+- **Tickets:** every leg is A or B (or the one allowed C+), and the app's actual combined payout also comes out at A or B per leg. Print the cost per $10 and the hit chance from the average of the two checks. For one game, a total plus a spread, or a total plus a moneyline, may be combined. With a spread under 10 their chances multiply normally (no link in about 5,400 games, 2006-2026). With a spread of 10 or more, multiply the joint chance by 0.94 for favorite spread + under or underdog spread + over, 0.98 for favorite moneyline + under, 0.87 for underdog moneyline + over, and give no credit to the opposite pairs. This measured link replaces the 11A starting factor for these pairs. Always use the app's real slip payout, never the picks multiplied. Any other same-game pair, such as props, still needs an 11A joint.
 - **Price must hold:** state the lowest multiplier that keeps the pick at B (the `B at` number from `targets`). If the app shows less at submit, regrade.
 - **Pushes:** a push or tie counts as not a win when pricing. PrizePicks gives Team Picks two outcomes, correct or incorrect.
 - **Still applies:** probability method and caps (5, 5A), flat stakes and the 1.5x exposure cap (11B), lock recheck (11C), injury and in-play rules (3).
@@ -277,7 +279,7 @@ Run this after listing the reasons a leg hits and before its final grade. The us
 Show it as a short table (Positive | Attack | Verdict), then the new negatives and the opposite-side case.
 
 ## 11. PARLAY-LEVEL ANALYSIS
-- **LEG RULE:** every leg of a recommended ticket has a Price Grade of A or B, and so does the combined payout (5D). Fewer picks still cost less: say so.
+- **LEG RULE:** every leg of a recommended ticket has a Price Grade of A or B, except one C+ allowed per slip, and the combined payout is A or B (5D). Fewer picks still cost less: say so.
 - **TEAM PICKS PRICING CHECK (Mode B):** the app's margin compounds per pick, so prefer 2-3 picks. Record each leg's app multiplier (`m_i`) and the ticket multiplier (`M_offered`). Report `app / fair` (`fair = 1 / MPP`) for each pick and the ticket, for information. Flag any pick paying 100%+ of fair as a value pick.
 - **POWER:** break-even = 1 / multiplier. Combined probability low / mid / high = the product of the range lows / mids / highs, with each correlated group replaced by its joint (11A). Expected return per $1 = combined mid x multiplier - 1. Show the compounded vig drag against the fair product.
 - **FLEX:** get the payout table from the user's slip (payout for each number of hits). `EV per $1 = sum over k of P(exactly k hits) x payout(k) - 1`. When legs are correlated, work out the correlated outcome combinations explicitly instead of using an independent binomial, and say so. Show EV for the same legs as Power and as Flex, and say which is better. Pushes count as not a win.
@@ -380,4 +382,5 @@ Write for a reader who isn't a statistician: full sentences and plain words, wit
   - Count only settled legs (`Result <> ""`) in Dashboard hit-rate `COUNTIFS` denominators.
 
 ## CHANGE LOG
+- **v0.28 (Dec 31, 2026; adopted by the user):** one C+ (0.934 to 0.940) is allowed in a slip of two or more when the whole slip grades A or B; a single C+ stays a skip (5D, 11). Named prices use the app's real price steps (5D). No probability, cap or grade-band changes.
 - **v0.27 (Dec 23, 2026; tuned for Opus 5.6 and Sonnet 5.6):** no probability, cap, threshold or grade-band changes. The research pipeline runs for 3+ games instead of every task (3A). The Price Grade now appears in the leg table and deep dive (10, 12), and the brutality filter is stated not to override it (10A). Arithmetic goes to Python (5). Repeated rules, version tags and all-caps orders were cut. Earlier versions: `Master_Prompt_History.md`.
