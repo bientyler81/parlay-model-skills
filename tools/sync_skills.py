@@ -11,6 +11,8 @@ Sources it scans:
 Privacy: before a file is copied here it is cleaned with the rules in tools/redactions.local.json
 (gitignored, never uploaded): some files are skipped, personal details are replaced with placeholders, and
 the push is blocked if any leak pattern is still found in the repo. Without that file, nothing syncs.
+Zips never go up, because the text inside them can't be cleaned. Files in a Proposed/ folder go up only once
+their first lines say "Status: APPROVED" or "(ADOPTED". A draft already in the repo is left as it is.
 
 Repo layout it writes:
   <skill-name>/SKILL.md      current skill (plus any other files in the installed skill folder)
@@ -37,6 +39,8 @@ USER_SKILLS = Path.home() / ".claude" / "skills"
 IGNORE_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 SKIP_USER_SKILL_DIRS = {"synced", ".trash"}  # claude.ai-synced copies are managed by the app, not by us
 RULES_FILE = REPO / "tools" / "redactions.local.json"
+ARCHIVE_SUFFIXES = {".zip", ".skill"}
+APPROVED_MARK = re.compile(r"^\W*Status:\W*APPROVED\b|\(ADOPTED\b", re.M)
 TEXT_SUFFIXES = {".md", ".txt", ".json", ".csv", ".py", ".yaml", ".yml", ".html", ".js", ".css", ""}
 
 
@@ -75,12 +79,27 @@ def excluded(rel, src, rules):
     return False
 
 
+def is_archive(rel):
+    return Path(rel).suffix.lower() in ARCHIVE_SUFFIXES
+
+
+def unapproved_draft(rel, src):
+    """True for a file in a Proposed/ folder whose first 10 lines don't mark it approved."""
+    if "/Proposed/" not in rel:
+        return False
+    head = "\n".join(src.read_text(encoding="utf-8", errors="replace").splitlines()[:10])
+    return not APPROVED_MARK.search(head)
+
+
 def leak_scan(rules):
     """Return 'file:line' hits for any leak pattern in files git would upload."""
     hits = []
     for rel in git("ls-files", "-co", "--exclude-standard").splitlines():
         f = REPO / rel
         if not f.is_file():
+            continue
+        if is_archive(rel):
+            hits.append(f"{rel} (zip)")
             continue
         text = f.read_text(encoding="utf-8", errors="replace")
         for n, line in enumerate(text.splitlines(), 1):
@@ -176,7 +195,7 @@ def plan(skills, rules):
             for f in files_under(info["history"]):
                 desired[f"{name}/history/{f.relative_to(info['history']).as_posix()}"] = f
         summary.append((name, current_src))
-    skipped = [rel for rel, src in desired.items() if excluded(rel, src, rules)]
+    skipped = [rel for rel, src in desired.items() if is_archive(rel) or excluded(rel, src, rules)]
     for rel in skipped:
         del desired[rel]
     return desired, warnings, summary
@@ -185,6 +204,8 @@ def plan(skills, rules):
 def apply(desired, skill_names, dry_run, rules):
     changed = []
     for rel, src in desired.items():
+        if unapproved_draft(rel, src):
+            continue  # stays in `desired`, so an older public copy isn't removed below
         dst = REPO / rel
         data = cleaned_bytes(src, rules)
         if dst.is_file() and dst.read_bytes() == data:

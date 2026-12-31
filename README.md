@@ -10,7 +10,7 @@ Claude Code skills for two sports-betting evaluation models, plus every past ver
 Each skill folder holds:
 
 - `SKILL.md`: the current skill, the file Claude loads.
-- `history/`: every `Master_Prompt_v*_SKILL.md` version, the model-neutral `_for_Gemini.txt` copies, `Master_Prompt_History.md` (changelog), templates, and `Proposed/` drafts that have not been adopted yet.
+- `history/`: every `Master_Prompt_v*_SKILL.md` version, the model-neutral `_for_Gemini.txt` copies, `Master_Prompt_History.md` (changelog), templates, and `Proposed/` files (older drafts, plus newer ones once they are approved). Zips are not uploaded.
 
 ## Install a skill
 
